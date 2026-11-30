@@ -13,9 +13,13 @@ require_topic_unlocked($topic['id']);
 $up = isset($in['direction']) && $in['direction'] === 'up';
 
 // เรียงลำดับใหม่ทั้งฝ่ายเป็น 1, 2, 3, ... แล้วสลับกับตัวข้าง ๆ
-$stmt = db()->prepare('SELECT id FROM topics WHERE department_id = ? ORDER BY sort_order, id');
+$stmt = db()->prepare('SELECT id, sort_order FROM topics WHERE department_id = ? AND deleted_at IS NULL ORDER BY sort_order, id');
 $stmt->execute([(int) $topic['department_id']]);
-$ids = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+$original = [];
+foreach ($stmt->fetchAll() as $row) {
+    $original[(int)$row['id']] = (int)$row['sort_order'];
+}
+$ids = array_keys($original);
 
 $i = array_search((int) $topic['id'], $ids, true);
 $j = $up ? $i - 1 : $i + 1;
@@ -25,8 +29,11 @@ if ($j >= 0 && $j < count($ids)) {
     $ids[$j] = $tmp;
 }
 
-$upd = db()->prepare('UPDATE topics SET sort_order = ? WHERE id = ?');
+$upd = db()->prepare('UPDATE topics SET sort_order = ?, updated_at = NOW() WHERE id = ?');
 foreach ($ids as $n => $tid) {
-    $upd->execute([$n + 1, $tid]);
+    $next = $n + 1;
+    if ($original[$tid] !== $next) {
+        $upd->execute([$next, $tid]);
+    }
 }
 json_out(['ok' => true]);

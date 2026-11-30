@@ -11,7 +11,7 @@ $term  = 0;
 $stmt = db()->prepare(
     'SELECT r.data_json, r.updated_at, u.display_name AS updated_by_name
        FROM records r LEFT JOIN users u ON u.id = r.updated_by
-      WHERE r.topic_id = ? AND r.academic_year = ? AND r.term = ?'
+      WHERE r.topic_id = ? AND r.academic_year = ? AND r.term = ? AND r.deleted_at IS NULL'
 );
 $stmt->execute([(int) $topic['id'], $year, $term]);
 $r = $stmt->fetch();

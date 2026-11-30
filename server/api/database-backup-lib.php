@@ -5,11 +5,12 @@ function backup_tables()
 {
     return [
         'departments' => ['id', 'code', 'name', 'sort_order'],
-        'terms' => ['id', 'academic_year', 'term', 'is_current', 'is_published', 'published_at'],
+        'terms' => ['id', 'academic_year', 'term', 'is_current', 'is_published', 'published_at', 'updated_at', 'deleted_at'],
         'users' => ['id', 'username', 'password_hash', 'display_name', 'role', 'department_id', 'is_active', 'created_at', 'last_login_at'],
-        'topics' => ['id', 'department_id', 'chapter', 'title', 'kind', 'frequency', 'columns_json', 'chart_json', 'sort_order', 'created_at'],
-        'records' => ['id', 'topic_id', 'academic_year', 'term', 'data_json', 'updated_by', 'updated_at'],
-        'raw_documents' => ['id', 'department_id', 'academic_year', 'original_name', 'stored_name', 'mime_type', 'file_size', 'description', 'sender_name', 'uploaded_by', 'uploaded_at', 'updated_at', 'deleted_at', 'deleted_by'],
+        'topics' => ['id', 'department_id', 'chapter', 'title', 'kind', 'frequency', 'columns_json', 'chart_json', 'sort_order', 'created_at', 'updated_at', 'deleted_at'],
+        'records' => ['id', 'topic_id', 'academic_year', 'term', 'data_json', 'updated_by', 'updated_at', 'deleted_at'],
+        'raw_documents' => ['id', 'department_id', 'academic_year', 'original_name', 'stored_name', 'mime_type', 'file_size', 'description', 'sender_name', 'uploaded_by', 'uploaded_at', 'updated_at', 'deleted_at', 'deleted_by', 'purged_at'],
+        'audit_logs' => ['id', 'user_id', 'department_id', 'topic_id', 'academic_year', 'action', 'entity_type', 'entity_id', 'item_label', 'before_json', 'after_json', 'created_at'],
     ];
 }
 
@@ -68,7 +69,7 @@ function make_backup_payload($academicYear = null)
     $academicYear = $academicYear === null ? null : (int) $academicYear;
     $payload = [
         'format' => 'school-info-backup',
-        'version' => 3,
+        'version' => 6,
         'generatedAt' => date(DATE_ATOM),
         'database' => DB_NAME,
         'scope' => $academicYear === null
@@ -79,7 +80,7 @@ function make_backup_payload($academicYear = null)
     foreach (backup_tables() as $table => $columns) {
         $sql = 'SELECT ' . implode(', ', $columns) . ' FROM ' . $table;
         $params = [];
-        if ($academicYear !== null && ($table === 'terms' || $table === 'records' || $table === 'raw_documents')) {
+        if ($academicYear !== null && ($table === 'terms' || $table === 'records' || $table === 'raw_documents' || $table === 'audit_logs')) {
             $sql .= ' WHERE academic_year = ?';
             $params[] = $academicYear;
         }
@@ -105,7 +106,7 @@ function encode_backup($payload)
 function validate_backup_payload($payload)
 {
     $version = (int) ($payload['version'] ?? 0);
-    if (!is_array($payload) || ($payload['format'] ?? '') !== 'school-info-backup' || !in_array($version, [1, 2, 3], true)) {
+    if (!is_array($payload) || ($payload['format'] ?? '') !== 'school-info-backup' || !in_array($version, [1, 2, 3, 4, 5, 6], true)) {
         throw new RuntimeException('ไฟล์นี้ไม่ใช่ไฟล์สำรองของระบบสารสนเทศโรงเรียน');
     }
     if (!isset($payload['tables']) || !is_array($payload['tables'])) {
@@ -120,6 +121,7 @@ function validate_backup_payload($payload)
     }
     foreach (backup_tables() as $table => $columns) {
         if ($table === 'raw_documents' && $version < 3) continue;
+        if ($table === 'audit_logs' && $version < 4) continue;
         if (!isset($payload['tables'][$table]) || !is_array($payload['tables'][$table])) {
             throw new RuntimeException('ไฟล์สำรองไม่มีตาราง ' . $table);
         }
@@ -128,6 +130,13 @@ function validate_backup_payload($payload)
                 throw new RuntimeException('ข้อมูลในตาราง ' . $table . ' ไม่ถูกต้อง');
             }
             foreach ($columns as $column) {
+                if ($version < 5 && (($table === 'terms' && $column === 'updated_at')
+                    || ($table === 'topics' && in_array($column, ['updated_at', 'deleted_at'], true)))) {
+                    continue;
+                }
+                if ($version < 6 && (($table === 'terms' && $column === 'deleted_at')
+                    || ($table === 'records' && $column === 'deleted_at')
+                    || ($table === 'raw_documents' && $column === 'purged_at'))) continue;
                 if (!array_key_exists($column, $row)) {
                     throw new RuntimeException('ข้อมูลในตาราง ' . $table . ' ขาดคอลัมน์ ' . $column);
                 }
@@ -171,6 +180,11 @@ function validate_backup_payload($payload)
             throw new RuntimeException('เอกสารดิบอ้างอิงฝ่ายหรือผู้ใช้ที่ไม่มีอยู่');
         }
     }
+    foreach (($version >= 4 ? $payload['tables']['audit_logs'] : []) as $row) {
+        if ($row['user_id'] !== null && !isset($ids['users'][(int)$row['user_id']])) throw new RuntimeException('ประวัติอ้างอิงผู้ใช้ที่ไม่มีอยู่');
+        if ($row['department_id'] !== null && !isset($ids['departments'][(int)$row['department_id']])) throw new RuntimeException('ประวัติอ้างอิงฝ่ายที่ไม่มีอยู่');
+        if ($row['topic_id'] !== null && !isset($ids['topics'][(int)$row['topic_id']])) throw new RuntimeException('ประวัติอ้างอิงหัวข้อที่ไม่มีอยู่');
+    }
     $hasAdmin = false;
     foreach ($payload['tables']['users'] as $user) {
         if ($user['role'] === 'admin' && (int) $user['is_active'] === 1) {
@@ -197,6 +211,9 @@ function validate_backup_payload($payload)
             if ((int) $row['academic_year'] !== $year) {
                 throw new RuntimeException('ไฟล์สำรองมีเอกสารดิบของปีอื่นปะปนอยู่');
             }
+        }
+        foreach (($version >= 4 ? $payload['tables']['audit_logs'] : []) as $row) {
+            if ((int)$row['academic_year'] !== $year) throw new RuntimeException('ไฟล์สำรองมีประวัติของปีอื่นปะปนอยู่');
         }
     }
     if ($version >= 2) {
@@ -272,10 +289,28 @@ function restore_backup_raw_files($payload)
 function restore_backup_payload($payload)
 {
     validate_backup_payload($payload);
+    if ((int)($payload['version'] ?? 1) < 5) {
+        foreach ($payload['tables']['terms'] as &$row) $row['updated_at'] = '2000-01-01 00:00:00';
+        unset($row);
+        foreach ($payload['tables']['topics'] as &$row) {
+            $row['updated_at'] = '2000-01-01 00:00:00';
+            $row['deleted_at'] = null;
+        }
+        unset($row);
+    }
+    if ((int)($payload['version'] ?? 1) < 6) {
+        foreach ($payload['tables']['terms'] as &$row) $row['deleted_at'] = null;
+        unset($row);
+        foreach ($payload['tables']['records'] as &$row) $row['deleted_at'] = null;
+        unset($row);
+        foreach ($payload['tables']['raw_documents'] as &$row) $row['purged_at'] = null;
+        unset($row);
+    }
     if ((int)($payload['version'] ?? 1) < 3) {
         $payload['tables']['raw_documents'] = [];
         $payload['rawFiles'] = [];
     }
+    if ((int)($payload['version'] ?? 1) < 4) $payload['tables']['audit_logs'] = [];
     $pdo = db();
     $tables = backup_tables();
     $scope = isset($payload['scope']) ? $payload['scope'] : ['type' => 'all'];
@@ -295,6 +330,7 @@ function restore_backup_payload($payload)
             }
             $pdo->prepare('DELETE FROM records WHERE academic_year = ?')->execute([$year]);
             $pdo->prepare('DELETE FROM raw_documents WHERE academic_year = ?')->execute([$year]);
+            $pdo->prepare('DELETE FROM audit_logs WHERE academic_year = ?')->execute([$year]);
             $pdo->prepare('DELETE FROM terms WHERE academic_year = ?')->execute([$year]);
             $hasCurrent = false;
             foreach ($payload['tables']['terms'] as $term) {
@@ -309,11 +345,13 @@ function restore_backup_payload($payload)
             insert_backup_rows($pdo, 'records', $recordColumns, $payload['tables']['records']);
             $rawColumns = array_values(array_filter($tables['raw_documents'], function ($column) { return $column !== 'id'; }));
             insert_backup_rows($pdo, 'raw_documents', $rawColumns, $payload['tables']['raw_documents']);
+            $auditColumns = array_values(array_filter($tables['audit_logs'], function ($column) { return $column !== 'id'; }));
+            insert_backup_rows($pdo, 'audit_logs', $auditColumns, $payload['tables']['audit_logs']);
         } else {
-            foreach (['raw_documents', 'records', 'topics', 'users', 'terms', 'departments'] as $table) {
+            foreach (['audit_logs', 'raw_documents', 'records', 'topics', 'users', 'terms', 'departments'] as $table) {
                 $pdo->exec('DELETE FROM ' . $table);
             }
-            foreach (['departments', 'terms', 'users', 'topics', 'records', 'raw_documents'] as $table) {
+            foreach (['departments', 'terms', 'users', 'topics', 'records', 'raw_documents', 'audit_logs'] as $table) {
                 insert_backup_rows($pdo, $table, $tables[$table], $payload['tables'][$table]);
             }
         }

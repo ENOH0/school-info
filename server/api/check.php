@@ -35,8 +35,13 @@ if ($hasConfig && extension_loaded('pdo_mysql')) {
         if ($tablesOk) {
             $cols = $pdo->query('SHOW COLUMNS FROM terms')->fetchAll(PDO::FETCH_COLUMN);
             $cols2 = $pdo->query('SHOW COLUMNS FROM topics')->fetchAll(PDO::FETCH_COLUMN);
-            $tablesOk = in_array('is_published', $cols, true) && in_array('chapter', $cols2, true)
-                && in_array('chart_json', $cols2, true);
+            $cols3 = $pdo->query('SHOW COLUMNS FROM records')->fetchAll(PDO::FETCH_COLUMN);
+            $cols4 = $pdo->query('SHOW COLUMNS FROM raw_documents')->fetchAll(PDO::FETCH_COLUMN);
+            $tablesOk = in_array('is_published', $cols, true) && in_array('updated_at', $cols, true)
+                && in_array('deleted_at', $cols, true)
+                && in_array('chapter', $cols2, true) && in_array('chart_json', $cols2, true)
+                && in_array('updated_at', $cols2, true) && in_array('deleted_at', $cols2, true)
+                && in_array('deleted_at', $cols3, true) && in_array('purged_at', $cols4, true);
             $hasAdmin = (int) $pdo->query("SELECT COUNT(*) FROM users WHERE role = 'admin'")->fetchColumn() > 0;
         }
     } catch (Exception $e) {

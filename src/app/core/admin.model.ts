@@ -174,8 +174,9 @@ export interface AuditLog {
   topicTitle: string | null;
   academicYear: number | null;
   action: 'create' | 'update' | 'delete' | 'restore';
-  entityType: 'record' | 'raw_document';
+  entityType: 'record' | 'raw_document' | 'topic';
   itemLabel: string;
+  columnLabels: Record<string, string>;
   before: unknown;
   after: unknown;
   createdAt: string;

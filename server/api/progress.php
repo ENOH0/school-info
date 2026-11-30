@@ -10,11 +10,12 @@ $stmt = db()->prepare(
             t.id AS topic_id, t.title, t.chapter, t.kind, t.columns_json,
             r.updated_at, r.data_json, u.display_name AS updated_by_name
        FROM departments d
-       LEFT JOIN topics t ON t.department_id = d.id
+       LEFT JOIN topics t ON t.department_id = d.id AND t.deleted_at IS NULL
        LEFT JOIN records r
               ON r.topic_id = t.id
              AND r.academic_year = ?
              AND r.term = 0
+             AND r.deleted_at IS NULL
        LEFT JOIN users u ON u.id = r.updated_by
       ORDER BY d.sort_order, d.id, t.chapter = 0, t.chapter, t.sort_order, t.id'
 );

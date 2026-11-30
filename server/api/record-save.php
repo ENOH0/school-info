@@ -19,7 +19,7 @@ $term = 0;
 
 require_period_unlocked($year, $term);
 
-$chk = db()->prepare('SELECT COUNT(*) FROM terms WHERE academic_year = ? AND term = ?');
+$chk = db()->prepare('SELECT COUNT(*) FROM terms WHERE academic_year = ? AND term = ? AND deleted_at IS NULL');
 $chk->execute([$year, $term]);
 if (!(int) $chk->fetchColumn()) {
     fail('ไม่พบปีการศึกษานี้ในระบบ');
@@ -87,18 +87,19 @@ if (count($images) > 0) {
 }
 
 // ===== บันทึก: มีแล้วแก้ ไม่มีเพิ่ม ว่างลบ =====
-$find = db()->prepare('SELECT id, data_json FROM records WHERE topic_id = ? AND academic_year = ? AND term = ?');
+$find = db()->prepare('SELECT id, data_json, deleted_at FROM records WHERE topic_id = ? AND academic_year = ? AND term = ?');
 $find->execute([(int) $topic['id'], $year, $term]);
 $existing = $find->fetch();
 $recordId = $existing ? (int)$existing['id'] : 0;
 $beforeData = $existing ? json_decode($existing['data_json'], true) : null;
 
 if ($empty) {
-    if ($recordId) {
+    if ($recordId && $existing['deleted_at'] === null) {
         db()->beginTransaction();
         try {
-            db()->prepare('DELETE FROM records WHERE id = ?')->execute([(int) $recordId]);
-            audit_log($me, 'delete', 'record', $recordId, $topic['department_id'], $topic['id'], $year, $topic['title'], $beforeData, null);
+            db()->prepare('UPDATE records SET deleted_at=NOW(), updated_at=NOW(), updated_by=? WHERE id = ?')
+                ->execute([(int)$me['id'], (int)$recordId]);
+            audit_log($me, 'delete', 'record', $recordId, $topic['department_id'], $topic['id'], $year, $topic['title'], audit_record_value($topic, $beforeData), null);
             db()->commit();
         } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); throw $e; }
     }
@@ -109,15 +110,15 @@ $json = json_encode($data, JSON_UNESCAPED_UNICODE);
 db()->beginTransaction();
 try {
 if ($recordId) {
-    db()->prepare('UPDATE records SET data_json = ?, updated_by = ?, updated_at = ? WHERE id = ?')
+    db()->prepare('UPDATE records SET data_json = ?, updated_by = ?, updated_at = ?, deleted_at=NULL WHERE id = ?')
         ->execute([$json, (int) $me['id'], now_str(), (int) $recordId]);
-    audit_log($me, 'update', 'record', $recordId, $topic['department_id'], $topic['id'], $year, $topic['title'], $beforeData, $data);
+    audit_log($me, 'update', 'record', $recordId, $topic['department_id'], $topic['id'], $year, $topic['title'], audit_record_value($topic, $beforeData), audit_record_value($topic, $data));
 } else {
     db()->prepare(
         'INSERT INTO records (topic_id, academic_year, term, data_json, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?)'
     )->execute([(int) $topic['id'], $year, $term, $json, (int) $me['id'], now_str()]);
     $recordId = (int)db()->lastInsertId();
-    audit_log($me, 'create', 'record', $recordId, $topic['department_id'], $topic['id'], $year, $topic['title'], null, $data);
+    audit_log($me, 'create', 'record', $recordId, $topic['department_id'], $topic['id'], $year, $topic['title'], null, audit_record_value($topic, $data));
 }
 db()->commit();
 } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); throw $e; }

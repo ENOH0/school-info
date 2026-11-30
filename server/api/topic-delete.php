@@ -1,5 +1,5 @@
 <?php
-// ลบหัวข้อ (ลบได้เฉพาะหัวข้อที่ยังไม่มีข้อมูล)
+// ย้ายหัวข้อเข้าถังขยะ โดยเก็บข้อมูลรายปีไว้สำหรับกู้คืน/ซิงก์
 require __DIR__ . '/lib.php';
 require_method('POST');
 $me = require_login();
@@ -10,11 +10,10 @@ if (!can_edit_department($me, $topic['department_id'])) {
     fail('ลบได้เฉพาะหัวข้อของฝ่ายตัวเอง', 403);
 }
 
-$cnt = db()->prepare('SELECT COUNT(*) FROM records WHERE topic_id = ?');
-$cnt->execute([(int) $topic['id']]);
-if ((int) $cnt->fetchColumn() > 0) {
-    fail('หัวข้อนี้มีข้อมูลแล้ว ลบไม่ได้ ต้องลบข้อมูลทุกปีออกก่อน', 409);
-}
-
-db()->prepare('DELETE FROM topics WHERE id = ?')->execute([(int) $topic['id']]);
+db()->beginTransaction();
+try {
+    audit_log($me,'delete','topic',$topic['id'],$topic['department_id'],$topic['id'],null,$topic['title'],audit_topic_value($topic),null);
+    db()->prepare('UPDATE topics SET deleted_at = NOW(), updated_at = NOW() WHERE id = ?')->execute([(int) $topic['id']]);
+    db()->commit();
+} catch(Throwable $e){if(db()->inTransaction())db()->rollBack();throw $e;}
 json_out(['ok' => true]);

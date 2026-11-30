@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   topic_id INT UNSIGNED NULL,
   academic_year SMALLINT UNSIGNED NULL,
   action ENUM('create','update','delete','restore') NOT NULL,
-  entity_type ENUM('record','raw_document') NOT NULL,
+  entity_type ENUM('record','raw_document','topic') NOT NULL,
   entity_id INT UNSIGNED NULL,
   item_label VARCHAR(255) NOT NULL,
   before_json MEDIUMTEXT NULL,

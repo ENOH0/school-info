@@ -6,7 +6,7 @@ $me = require_login();
 
 $t = find_topic(isset($_GET['id']) ? (int) $_GET['id'] : 0);
 require_department_access($me, $t['department_id']);
-$cnt = db()->prepare('SELECT COUNT(*) FROM records WHERE topic_id = ?');
+$cnt = db()->prepare('SELECT COUNT(*) FROM records WHERE topic_id = ? AND deleted_at IS NULL');
 $cnt->execute([(int) $t['id']]);
 
 json_out([

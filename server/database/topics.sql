@@ -17,6 +17,8 @@ CREATE TABLE topics (
   columns_json   TEXT NULL,
   sort_order     INT NOT NULL DEFAULT 0,
   created_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted_at     DATETIME NULL,
   PRIMARY KEY (id),
   KEY idx_topics_department (department_id, sort_order),
   CONSTRAINT fk_topics_department FOREIGN KEY (department_id)
@@ -33,9 +35,11 @@ CREATE TABLE records (
   data_json      MEDIUMTEXT NOT NULL,
   updated_by     INT UNSIGNED NULL,
   updated_at     DATETIME NOT NULL,
+  deleted_at     DATETIME NULL,
   PRIMARY KEY (id),
   UNIQUE KEY uq_records_topic_period (topic_id, academic_year, term),
   KEY idx_records_period (academic_year, term),
+  KEY idx_records_active (academic_year, term, deleted_at),
   CONSTRAINT fk_records_topic FOREIGN KEY (topic_id)
     REFERENCES topics (id) ON DELETE CASCADE,
   CONSTRAINT fk_records_user FOREIGN KEY (updated_by)

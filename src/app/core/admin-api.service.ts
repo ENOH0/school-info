@@ -23,6 +23,9 @@ export class AdminApi {
   setCurrentTerm(id: number) {
     return this.http.post<Ok>('api/term-save.php', { id, setCurrent: true });
   }
+  deleteTerm(id: number, confirmYear: number) {
+    return this.http.post<Ok>('api/term-delete.php', { id, confirmYear });
+  }
 
   progress(year: number) {
     return this.http.get<ProgressResponse>('api/progress.php', { params: { year } });
@@ -102,6 +105,7 @@ export class AdminApi {
   }
   deleteRawDocument(id: number) { return this.http.post<Ok>('api/raw-document-delete.php', { id }); }
   restoreRawDocument(id: number) { return this.http.post<Ok>('api/raw-document-restore.php', { id }); }
+  purgeRawDocument(id: number) { return this.http.post<Ok>('api/raw-document-purge.php', { id, confirm: 'DELETE' }); }
 
   // ----- ผู้ใช้ -----
   changePassword(currentPassword: string, newPassword: string) {

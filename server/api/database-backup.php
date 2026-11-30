@@ -8,7 +8,7 @@ require_admin();
 try {
     $year = isset($_GET['year']) && $_GET['year'] !== '' ? (int) $_GET['year'] : null;
     if ($year !== null) {
-        $stmt = db()->prepare('SELECT COUNT(*) FROM terms WHERE academic_year = ?');
+        $stmt = db()->prepare('SELECT COUNT(*) FROM terms WHERE academic_year = ? AND deleted_at IS NULL');
         $stmt->execute([$year]);
         if (!(int) $stmt->fetchColumn()) {
             fail('ไม่พบปีการศึกษานี้ในระบบ', 404);

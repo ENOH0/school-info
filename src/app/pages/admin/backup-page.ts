@@ -111,7 +111,7 @@ export class BackupPage {
           const parsed = JSON.parse(raw);
           const version = Number(parsed?.version);
           const scopeType = parsed?.scope?.type ?? 'all';
-          if (parsed?.format !== 'school-info-backup' || ![1, 2, 3].includes(version) || !['all', 'year'].includes(scopeType)) {
+          if (parsed?.format !== 'school-info-backup' || ![1, 2, 3, 4, 5, 6].includes(version) || !['all', 'year'].includes(scopeType)) {
             throw new Error('invalid backup');
           }
           const year = Number(parsed?.scope?.academicYear);

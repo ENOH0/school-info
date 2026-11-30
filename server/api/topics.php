@@ -13,8 +13,9 @@ $stmt = db()->prepare(
               ON r.topic_id = t.id
              AND r.academic_year = ?
              AND r.term = 0
+             AND r.deleted_at IS NULL
        LEFT JOIN users u ON u.id = r.updated_by
-      WHERE t.department_id = ?
+      WHERE t.department_id = ? AND t.deleted_at IS NULL
       ORDER BY t.sort_order, t.id'
 );
 $stmt->execute([$year, $deptId]);

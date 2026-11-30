@@ -61,6 +61,19 @@ import { apiError } from '../../core/api-error';
                 <button class="btn primary sm" (click)="confirmId.set(t.id)" [disabled]="busy()">เผยแพร่</button>
               }
             }
+            @if (!t.isPublished && !t.isCurrent) {
+              @if (deleteId() === t.id) {
+                <span class="delete-confirm">
+                  <label>พิมพ์ {{ t.academicYear }} เพื่อยืนยัน
+                    <input class="input" type="number" [(ngModel)]="deleteYear" [ngModelOptions]="{standalone:true}" />
+                  </label>
+                  <button class="btn danger sm" (click)="remove(t.id,t.academicYear)" [disabled]="busy() || deleteYear !== t.academicYear">ยืนยันลบเล่มว่าง</button>
+                  <button class="btn ghost sm" (click)="cancelDelete()">ยกเลิก</button>
+                </span>
+              } @else {
+                <button class="btn danger sm" (click)="startDelete(t.id)" [disabled]="busy()">ลบเล่ม</button>
+              }
+            }
           </span>
         </li>
       } @empty {
@@ -75,6 +88,9 @@ import { apiError } from '../../core/api-error';
     .item { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; border-bottom: 1px solid var(--line); }
     .name { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
     .acts { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .delete-confirm { display:flex;align-items:flex-end;gap:6px;flex-wrap:wrap;padding:7px;border:1px solid #fecaca;background:#fff7f7;border-radius:7px; }
+    .delete-confirm label { font-size:12px;color:#991b1b;display:flex;flex-direction:column;gap:2px; }
+    .delete-confirm .input { width:110px;padding:5px 8px; }
     .pub { font-size: 13px; font-weight: 600; color: #047857; }
     .draft { font-size: 13px; color: var(--ink-2); }
     p.alert { max-width: 560px; }
@@ -96,6 +112,8 @@ export class TermsPage {
   }
 
   confirmId = signal(0);
+  deleteId = signal(0);
+  deleteYear: number | null = null;
 
   publish(id: number, on: boolean) {
     this.confirmId.set(0);
@@ -104,6 +122,14 @@ export class TermsPage {
 
   setCurrent(id: number) {
     this.run(this.api.setCurrentTerm(id), 'ตั้งปีการศึกษาปัจจุบันแล้ว');
+  }
+
+  startDelete(id:number){this.confirmId.set(0);this.deleteId.set(id);this.deleteYear=null;this.message.set('');}
+  cancelDelete(){this.deleteId.set(0);this.deleteYear=null;}
+  remove(id:number,year:number){
+    if(this.deleteYear !== year)return;
+    this.deleteId.set(0);
+    this.run(this.api.deleteTerm(id,year),`ลบเล่มว่างปีการศึกษา ${year} แล้ว`);
   }
 
   private run(req: ReturnType<AdminApi['addTerm']>, okText: string) {

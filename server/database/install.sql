@@ -34,6 +34,8 @@ CREATE TABLE terms (
   is_current     TINYINT(1) NOT NULL DEFAULT 0,
   is_published   TINYINT(1) NOT NULL DEFAULT 0,
   published_at   DATETIME NULL,
+  updated_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted_at     DATETIME NULL,
   PRIMARY KEY (id),
   UNIQUE KEY uq_terms_year_term (academic_year, term)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -52,6 +54,8 @@ CREATE TABLE users (
   department_id  TINYINT UNSIGNED NULL,
   is_active      TINYINT(1) NOT NULL DEFAULT 1,
   created_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted_at     DATETIME NULL,
   last_login_at  DATETIME NULL,
   PRIMARY KEY (id),
   UNIQUE KEY uq_users_username (username),
@@ -79,6 +83,7 @@ CREATE TABLE topics (
   created_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY idx_topics_department (department_id, sort_order),
+  KEY idx_topics_active (department_id, deleted_at, sort_order),
   CONSTRAINT fk_topics_department FOREIGN KEY (department_id)
     REFERENCES departments (id) ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -93,9 +98,11 @@ CREATE TABLE records (
   data_json      MEDIUMTEXT NOT NULL,
   updated_by     INT UNSIGNED NULL,
   updated_at     DATETIME NOT NULL,
+  deleted_at     DATETIME NULL,
   PRIMARY KEY (id),
   UNIQUE KEY uq_records_topic_period (topic_id, academic_year, term),
   KEY idx_records_period (academic_year, term),
+  KEY idx_records_active (academic_year, term, deleted_at),
   CONSTRAINT fk_records_topic FOREIGN KEY (topic_id)
     REFERENCES topics (id) ON DELETE CASCADE,
   CONSTRAINT fk_records_user FOREIGN KEY (updated_by)
@@ -118,6 +125,7 @@ CREATE TABLE raw_documents (
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   deleted_at DATETIME NULL,
   deleted_by INT UNSIGNED NULL,
+  purged_at DATETIME NULL,
   PRIMARY KEY (id), UNIQUE KEY uq_raw_stored_name(stored_name),
   KEY idx_raw_lookup(department_id,academic_year,deleted_at), KEY idx_raw_purge(deleted_at),
   CONSTRAINT fk_raw_department FOREIGN KEY(department_id) REFERENCES departments(id),
@@ -144,7 +152,7 @@ CREATE TABLE audit_logs (
   topic_id INT UNSIGNED NULL,
   academic_year SMALLINT UNSIGNED NULL,
   action ENUM('create','update','delete','restore') NOT NULL,
-  entity_type ENUM('record','raw_document') NOT NULL,
+  entity_type ENUM('record','raw_document','topic') NOT NULL,
   entity_id INT UNSIGNED NULL,
   item_label VARCHAR(255) NOT NULL,
   before_json MEDIUMTEXT NULL,

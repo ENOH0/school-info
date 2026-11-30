@@ -19,13 +19,16 @@ $LocalBackupLib = 'C:\xampp8.2\htdocs\school-info\api\database-backup-lib.php'
 $LocalUploads = 'C:\xampp8.2\htdocs\school-info\uploads'
 $LocalRawUploads = 'C:\xampp8.2\htdocs\school-info\raw-uploads'
 $SyncTool = Join-Path $ProjectDir 'server\api\deploy-data-sync.php'
+$ConflictTool = Join-Path $ProjectDir 'sync-conflict-check.php'
+$SyncState = Join-Path $ProjectDir '.sync-state.json'
 $Timestamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $LocalSnapshot = Join-Path $env:TEMP "school-info-server-snapshot-$Timestamp.json"
+$LocalOwnSnapshot = Join-Path $env:TEMP "school-info-local-snapshot-$Timestamp.json"
 $RemoteTool = "/tmp/school-info-sync-tool-$Timestamp.php"
 $RemoteSnapshot = "/tmp/school-info-server-snapshot-$Timestamp.json"
 $LogDir = Join-Path $ProjectDir 'deploy-logs'
 
-foreach ($RequiredPath in @($WinScp, $LocalPhp, $LocalConfig, $LocalBackupLib, $LocalUploads, $LocalRawUploads, $SyncTool)) {
+foreach ($RequiredPath in @($WinScp, $LocalPhp, $LocalConfig, $LocalBackupLib, $LocalUploads, $LocalRawUploads, $SyncTool, $ConflictTool)) {
     if (-not (Test-Path -LiteralPath $RequiredPath)) {
         throw "Required file or folder not found: $RequiredPath"
     }
@@ -73,6 +76,27 @@ try {
     $PreviousConfig = $env:SCHOOL_INFO_CONFIG
     try {
         $env:SCHOOL_INFO_CONFIG = $LocalConfig
+        & $LocalPhp $SyncTool export $LocalOwnSnapshot
+        if ($LASTEXITCODE -ne 0) { throw "Local snapshot export failed with exit code $LASTEXITCODE" }
+    }
+    finally { $env:SCHOOL_INFO_CONFIG = $PreviousConfig }
+
+    & $LocalPhp $ConflictTool check $LocalOwnSnapshot $LocalSnapshot $SyncState
+    $ConflictExit = $LASTEXITCODE
+    if ($ConflictExit -eq 3) {
+        & $LocalPhp $ConflictTool save $LocalOwnSnapshot $LocalSnapshot $SyncState
+        if ($LASTEXITCODE -ne 0) { throw 'Cannot initialize sync baseline.' }
+        Write-Host 'Created the first sync baseline. Future edits on both sides will be detected.' -ForegroundColor Yellow
+    } elseif ($ConflictExit -eq 4) {
+        if ($Mode -eq 'Import') { throw 'Sync stopped: Local and Server both changed the same item. Review the conflict list above.' }
+        Write-Host 'Preview found conflicts. Import will stop until they are resolved.' -ForegroundColor Red
+    } elseif ($ConflictExit -ne 0) {
+        throw "Conflict check failed with exit code $ConflictExit"
+    }
+
+    $PreviousConfig = $env:SCHOOL_INFO_CONFIG
+    try {
+        $env:SCHOOL_INFO_CONFIG = $LocalConfig
         & $LocalPhp $SyncTool compare $LocalSnapshot
         if ($LASTEXITCODE -ne 0) { throw "Server/local comparison failed with exit code $LASTEXITCODE" }
     }
@@ -87,8 +111,8 @@ try {
     }
 
     Write-Host ''
-    Write-Host 'This will back up Local, download server images, and merge server records into Local.' -ForegroundColor Yellow
-    Write-Host 'No Local records or images will be deleted.' -ForegroundColor Yellow
+    Write-Host 'This will back up Local, download server files, and merge only changed content into Local.' -ForegroundColor Yellow
+    Write-Host 'Files and records are preserved; a newer deleted topic will move to topic trash.' -ForegroundColor Yellow
     $Confirmation = if ($ConfirmPull) { 'PULL' } else { Read-Host 'Type PULL to continue' }
     if ($Confirmation -cne 'PULL') {
         Write-Host 'Cancelled. Local data was not changed.' -ForegroundColor Yellow
@@ -130,11 +154,22 @@ echo 'LOCAL_BACKUP='.$n.PHP_EOL;
         $env:SCHOOL_INFO_RAW_UPLOADS_DIR = $PreviousRawUploads
     }
 
+    $PreviousConfig = $env:SCHOOL_INFO_CONFIG
+    try {
+        $env:SCHOOL_INFO_CONFIG = $LocalConfig
+        & $LocalPhp $SyncTool export $LocalOwnSnapshot
+        if ($LASTEXITCODE -ne 0) { throw 'Cannot export Local snapshot after import.' }
+    }
+    finally { $env:SCHOOL_INFO_CONFIG = $PreviousConfig }
+    & $LocalPhp $ConflictTool save $LocalOwnSnapshot $LocalSnapshot $SyncState
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot update sync baseline after import.' }
+
     Write-Host ''
-    Write-Host 'Server records and images were merged into Local successfully.' -ForegroundColor Green
+    Write-Host 'Changed Server content and files were merged into Local successfully.' -ForegroundColor Green
     Write-Host 'Server data was not changed.' -ForegroundColor Green
 }
 finally {
     Remove-Item -LiteralPath $LocalSnapshot -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $LocalOwnSnapshot -Force -ErrorAction SilentlyContinue
 }
 

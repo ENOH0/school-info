@@ -185,6 +185,7 @@ h1 {
 
 .toc {
   position: sticky;
+  overflow-anchor: none;
   top: calc(var(--header-h) + 80px);
   align-self: start;
   max-height: calc(100vh - var(--header-h) - 100px);

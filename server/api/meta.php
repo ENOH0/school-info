@@ -16,6 +16,6 @@ $terms = array_map(function ($t) {
         'isPublished'  => (int) $t['is_published'] === 1,
         'publishedAt'  => $t['published_at'],
     ];
-}, db()->query('SELECT id, academic_year, term, is_current, is_published, published_at FROM terms WHERE term = 0 ORDER BY academic_year DESC')->fetchAll());
+}, db()->query('SELECT id, academic_year, term, is_current, is_published, published_at FROM terms WHERE term = 0 AND deleted_at IS NULL ORDER BY academic_year DESC')->fetchAll());
 
 json_out(['departments' => $departments, 'terms' => $terms]);

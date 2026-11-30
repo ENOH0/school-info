@@ -4,7 +4,7 @@
 // เรียงตามหมวด 1–10 (หมวด 0 "อื่น ๆ" อยู่ท้าย) แล้วตามฝ่ายและลำดับหัวข้อ
 require __DIR__ . '/lib.php';
 
-$stmt = db()->prepare('SELECT id, academic_year, term, is_published FROM terms WHERE id = ?');
+$stmt = db()->prepare('SELECT id, academic_year, term, is_published FROM terms WHERE id = ? AND deleted_at IS NULL');
 $stmt->execute([isset($_GET['id']) ? (int) $_GET['id'] : 0]);
 $t = $stmt->fetch();
 if (!$t) {
@@ -32,6 +32,8 @@ $stmt = db()->prepare(
          ON r.topic_id = tp.id
         AND r.academic_year = ?
         AND r.term = 0
+        AND r.deleted_at IS NULL
+      WHERE tp.deleted_at IS NULL
       ORDER BY (tp.chapter = 0), tp.chapter, d.sort_order, d.id, tp.sort_order, tp.id'
 );
 $stmt->execute([$year]);
@@ -278,7 +280,7 @@ function trend_block($row, $chart, $cols, $loggedIn)
     $term = (int) $row['record_term'];
     $stmt = db()->prepare(
         'SELECT academic_year, term, data_json FROM records
-          WHERE topic_id = ? AND term = 0 AND academic_year <= ?
+          WHERE topic_id = ? AND term = 0 AND deleted_at IS NULL AND academic_year <= ?
           ORDER BY academic_year DESC LIMIT 20'
     );
     $stmt->execute([(int) $row['id'], $year]);

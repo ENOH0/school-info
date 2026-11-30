@@ -78,17 +78,24 @@ if ($kind === 'table') {
 $columnsJson = $kind === 'table' ? json_encode($columns, JSON_UNESCAPED_UNICODE) : null;
 // กราฟ (เฉพาะแบบตาราง): {"type": "bar"|"line"|"pie"|"none", "series": ["c2"], "trend": true}
 $chartJson = $kind === 'table' ? clean_chart(isset($in['chart']) ? $in['chart'] : null, $columns) : null;
+$newTopic = ['department_id'=>$deptId,'chapter'=>$chapter,'title'=>$title,'kind'=>$kind,
+    'columns_json'=>$columnsJson,'chart_json'=>$chartJson];
 
 if ($id === 0) {
-    $max = db()->prepare('SELECT COALESCE(MAX(sort_order), 0) FROM topics WHERE department_id = ?');
+    $max = db()->prepare('SELECT COALESCE(MAX(sort_order), 0) FROM topics WHERE department_id = ? AND deleted_at IS NULL');
     $max->execute([$deptId]);
     $sort = (int) $max->fetchColumn() + 1;
 
-    db()->prepare(
-        'INSERT INTO topics (department_id, chapter, title, kind, frequency, columns_json, chart_json, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
-    )->execute([$deptId, $chapter, $title, $kind, $freq, $columnsJson, $chartJson, $sort]);
-
-    json_out(['ok' => true, 'id' => (int) db()->lastInsertId()], 201);
+    db()->beginTransaction();
+    try {
+        db()->prepare(
+            'INSERT INTO topics (department_id, chapter, title, kind, frequency, columns_json, chart_json, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+        )->execute([$deptId, $chapter, $title, $kind, $freq, $columnsJson, $chartJson, $sort]);
+        $newId=(int)db()->lastInsertId();
+        audit_log($me,'create','topic',$newId,$deptId,$newId,null,$title,null,audit_topic_value($newTopic));
+        db()->commit();
+    } catch(Throwable $e){if(db()->inTransaction())db()->rollBack();throw $e;}
+    json_out(['ok' => true, 'id' => $newId], 201);
 }
 
 // แก้ไข: ต้องมีสิทธิ์ทั้งฝ่ายเดิมของหัวข้อ
@@ -99,15 +106,20 @@ if (!can_edit_department($me, $old['department_id'])) {
 }
 
 // ถ้ามีข้อมูลแล้ว ห้ามเปลี่ยนชนิดหรือฝ่าย เพราะข้อมูลเดิมจะใช้ไม่ได้
-$cnt = db()->prepare('SELECT COUNT(*) FROM records WHERE topic_id = ?');
+$cnt = db()->prepare('SELECT COUNT(*) FROM records WHERE topic_id = ? AND deleted_at IS NULL');
 $cnt->execute([$id]);
 $hasRecords = (int) $cnt->fetchColumn() > 0;
 if ($hasRecords && ($kind !== $old['kind'] || (int) $old['department_id'] !== $deptId)) {
     fail('หัวข้อนี้มีข้อมูลแล้ว เปลี่ยนชนิดหรือฝ่ายไม่ได้ (แก้ชื่อและคอลัมน์ได้)');
 }
 
-db()->prepare(
-    'UPDATE topics SET department_id = ?, chapter = ?, title = ?, kind = ?, frequency = ?, columns_json = ?, chart_json = ? WHERE id = ?'
-)->execute([$deptId, $chapter, $title, $kind, $freq, $columnsJson, $chartJson, $id]);
+db()->beginTransaction();
+try {
+    db()->prepare(
+        'UPDATE topics SET department_id = ?, chapter = ?, title = ?, kind = ?, frequency = ?, columns_json = ?, chart_json = ?, updated_at = NOW() WHERE id = ?'
+    )->execute([$deptId, $chapter, $title, $kind, $freq, $columnsJson, $chartJson, $id]);
+    audit_log($me,'update','topic',$id,$deptId,$id,null,$title,audit_topic_value($old),audit_topic_value($newTopic));
+    db()->commit();
+} catch(Throwable $e){if(db()->inTransaction())db()->rollBack();throw $e;}
 
 json_out(['ok' => true, 'id' => $id]);

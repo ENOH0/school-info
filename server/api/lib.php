@@ -146,7 +146,7 @@ function clean_images($raw)
 /** ข้อมูลของปีนี้ถูกล็อกหรือยัง */
 function period_locked($year, $term)
 {
-    $stmt = db()->prepare('SELECT COUNT(*) FROM terms WHERE is_published = 1 AND academic_year = ? AND term = 0');
+    $stmt = db()->prepare('SELECT COUNT(*) FROM terms WHERE is_published = 1 AND deleted_at IS NULL AND academic_year = ? AND term = 0');
     $stmt->execute([(int) $year]);
     return (int) $stmt->fetchColumn() > 0;
 }
@@ -156,9 +156,9 @@ function topic_locked($topicId)
 {
     $stmt = db()->prepare(
         'SELECT COUNT(*) FROM records r
-          WHERE r.topic_id = ?
+          WHERE r.topic_id = ? AND r.deleted_at IS NULL
             AND EXISTS (SELECT 1 FROM terms t
-                         WHERE t.is_published = 1 AND t.academic_year = r.academic_year
+                         WHERE t.is_published = 1 AND t.deleted_at IS NULL AND t.academic_year = r.academic_year
                            AND t.term = 0)'
     );
     $stmt->execute([(int) $topicId]);
@@ -219,7 +219,7 @@ function public_user($u)
 /** ดึงหัวข้อ 1 รายการ ไม่เจอให้ตอบ 404 */
 function find_topic($id)
 {
-    $stmt = db()->prepare('SELECT * FROM topics WHERE id = ?');
+    $stmt = db()->prepare('SELECT * FROM topics WHERE id = ? AND deleted_at IS NULL');
     $stmt->execute([(int) $id]);
     $t = $stmt->fetch();
     if (!$t) {
@@ -265,6 +265,36 @@ function audit_log($user, $action, $entityType, $entityId, $departmentId, $topic
     ]);
 }
 
+/** จัดข้อมูลที่กรอกให้ประวัติอ่านง่าย โดยเก็บชื่อคอลัมน์ไว้พร้อมค่า */
+function audit_record_value($topic, $data)
+{
+    if ($data === null || !is_array($data)) return null;
+    $images = [];
+    foreach (isset($data['images']) && is_array($data['images']) ? $data['images'] : [] as $image) {
+        $images[] = isset($image['caption']) && trim((string)$image['caption']) !== '' ? trim((string)$image['caption']) : 'รูปไม่มีคำบรรยาย';
+    }
+    if ($topic['kind'] === 'text') {
+        return ['_type'=>'text','text'=>(string)($data['text'] ?? ''),'images'=>$images];
+    }
+    $labels=[];
+    foreach(topic_columns($topic) as $column){if(($column['type']??'')!=='sum')$labels[(string)$column['key']]=(string)$column['label'];}
+    $rows=[];
+    foreach(isset($data['rows'])&&is_array($data['rows'])?$data['rows']:[] as $row){
+        $out=[];foreach($labels as $key=>$label){$out[$label]=is_array($row)&&array_key_exists($key,$row)?$row[$key]:null;}$rows[]=$out;
+    }
+    return ['_type'=>'table','rows'=>$rows,'images'=>$images,'copiedFrom'=>$data['copiedFrom']??null];
+}
+
+function audit_topic_value($topic)
+{
+    $columns=[];
+    foreach(topic_columns($topic) as $column){$columns[]=['name'=>$column['label']??'','type'=>$column['type']??'text'];}
+    $chart=topic_chart($topic);
+    return ['_type'=>'topic','title'=>$topic['title'],'chapter'=>chapter_label($topic['chapter']),
+        'kind'=>$topic['kind']==='text'?'ความเรียง':'ตาราง','columns'=>$columns,
+        'chart'=>$chart===null?'ไม่แสดงกราฟ':($chart['type']??'ไม่แสดงกราฟ')];
+}
+
 /** ความยาวข้อความภาษาไทยแบบนับตัวอักษร */
 function text_len($s)
 {
@@ -277,7 +307,7 @@ function text_len($s)
 function previous_record($topicId, $year, $term)
 {
     $stmt = db()->prepare(
-        'SELECT * FROM records WHERE topic_id = ? AND term = 0 AND academic_year < ?
+        'SELECT * FROM records WHERE topic_id = ? AND term = 0 AND deleted_at IS NULL AND academic_year < ?
           ORDER BY academic_year DESC LIMIT 1'
     );
     $stmt->execute([(int) $topicId, (int) $year]);

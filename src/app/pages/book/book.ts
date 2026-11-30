@@ -115,19 +115,64 @@ export class BookPage {
   // คลิกสารบัญ: ถ้ากำลังค้นหาและหัวข้อนี้มีคำที่เจอ ให้ไปที่คำแรกของหัวข้อ ไม่อย่างนั้นไปที่หัวข้อ
   goSection(s: SectionView) {
     const sections = this.view()?.sections ?? [];
-    if (this.hasQuery() && s.hits > 0) {
-      let start = 0;
-      for (const x of sections) {
-        if (x.id === s.id) break;
-        start += x.hits;
+    const mobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 900px)').matches;
+    const navigate = () => {
+      if (this.hasQuery() && s.hits > 0) {
+        let start = 0;
+        for (const x of sections) {
+          if (x.id === s.id) break;
+          start += x.hits;
+        }
+        this.current.set(start);
+        // กดหัวข้อเดิมซ้ำก็ยังต้องเลื่อนไปยังคำที่พบ แม้ค่า current จะไม่เปลี่ยน
+        requestAnimationFrame(() => {
+          this.host.nativeElement.querySelector(`mark[data-hit="${start}"]`)
+            ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        });
+      } else {
+        this.scrollToSection(s.id, mobile);
       }
-      this.current.set(start);
-    } else {
-      document.getElementById('sec-' + s.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-    if (typeof window !== 'undefined' && window.matchMedia('(max-width: 900px)').matches) {
+    };
+
+    if (mobile) {
+      // ต้องปิดสารบัญและรอ layout ใหม่ก่อนคำนวณตำแหน่ง มิฉะนั้นความสูงของแผงที่เปิดอยู่จะทำให้เลื่อนคลาด
       this.mobileTocOpen.set(false);
+      requestAnimationFrame(() => requestAnimationFrame(navigate));
+    } else {
+      navigate();
     }
+  }
+
+  private scrollToSection(id: string, mobile: boolean) {
+    const target = document.getElementById('sec-' + id);
+    if (!target) return;
+    if (!mobile) {
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+
+    // มือถือบางเบราว์เซอร์ปรับ scroll anchoring หลังสารบัญยุบอีกครั้ง
+    // จึงจัดตำแหน่งแบบทันทีและตรวจแก้ซ้ำหลัง layout นิ่ง แทน smooth scroll ที่จบคลาดได้
+    const align = () => {
+      const header = document.querySelector<HTMLElement>('.site-header')?.getBoundingClientRect().height ?? 0;
+      const search = this.host.nativeElement.querySelector<HTMLElement>('.searchbar')?.getBoundingClientRect().height ?? 0;
+      const toc = this.host.nativeElement.querySelector<HTMLElement>('.toc')?.getBoundingClientRect().height ?? 0;
+      const visibleTop = header + search + toc + 12;
+      const delta = target.getBoundingClientRect().top - visibleTop;
+      if (Math.abs(delta) > 1) {
+        // global html ใช้ scroll-behavior:smooth; ค่า behavior:auto จะยังอ้างกฎนั้นและทำให้
+        // การแก้ตำแหน่งหลายรอบกลายเป็น animation ซ้อนกัน จึงปิดชั่วคราวให้เลื่อนทันทีจริง
+        const root = document.documentElement;
+        const previous = root.style.scrollBehavior;
+        root.style.scrollBehavior = 'auto';
+        window.scrollTo({ top: Math.max(0, window.scrollY + delta), behavior: 'auto' });
+        root.style.scrollBehavior = previous;
+      }
+    };
+    align();
+    requestAnimationFrame(align);
+    window.setTimeout(align, 120);
+    window.setTimeout(align, 320);
   }
 
   chapterCount(group: string) {

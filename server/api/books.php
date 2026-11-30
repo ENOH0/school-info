@@ -7,9 +7,9 @@ require __DIR__ . '/lib.php';
 $rows = db()->query(
     'SELECT t.id, t.academic_year, t.term, t.is_published,
             EXISTS (SELECT 1 FROM records r
-                     WHERE r.academic_year = t.academic_year AND r.term = 0) AS has_data
+                     WHERE r.academic_year = t.academic_year AND r.term = 0 AND r.deleted_at IS NULL) AS has_data
        FROM terms t
-      WHERE t.term = 0
+      WHERE t.term = 0 AND t.deleted_at IS NULL
       ORDER BY t.academic_year DESC'
 )->fetchAll();
 

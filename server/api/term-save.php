@@ -12,7 +12,7 @@ $pdo = db();
 
 if (!empty($in['id']) && array_key_exists('publish', $in)) {
     $id = (int) $in['id'];
-    $period = $pdo->prepare('SELECT academic_year, term FROM terms WHERE id = ?');
+    $period = $pdo->prepare('SELECT academic_year, term FROM terms WHERE id = ? AND deleted_at IS NULL');
     $period->execute([$id]);
     $period = $period->fetch();
     if (!$period) {
@@ -25,9 +25,12 @@ if (!empty($in['id']) && array_key_exists('publish', $in)) {
 }
 
 if (!empty($in['id']) && !empty($in['setCurrent'])) {
+    $active=$pdo->prepare('SELECT COUNT(*) FROM terms WHERE id=? AND deleted_at IS NULL');
+    $active->execute([(int)$in['id']]);
+    if(!(int)$active->fetchColumn())fail('ไม่พบปีการศึกษานี้',404);
     $pdo->beginTransaction();
     $pdo->exec('UPDATE terms SET is_current = 0');
-    $pdo->prepare('UPDATE terms SET is_current = 1 WHERE id = ?')->execute([(int) $in['id']]);
+    $pdo->prepare('UPDATE terms SET is_current = 1 WHERE id = ? AND deleted_at IS NULL')->execute([(int) $in['id']]);
     $pdo->commit();
     json_out(['ok' => true]);
 }
@@ -39,11 +42,16 @@ if ($year < 2500 || $year > 2700) {
 }
 
 // term = 0 เป็นค่าภายในเพื่อรองรับฐานข้อมูลเดิม ระบบใช้งานเป็นรายปีเท่านั้น
-$exists = $pdo->prepare('SELECT id FROM terms WHERE academic_year = ? AND term = ?');
+$exists = $pdo->prepare('SELECT id, deleted_at FROM terms WHERE academic_year = ? AND term = ?');
 $insert = $pdo->prepare('INSERT INTO terms (academic_year, term) VALUES (?, ?)');
 
 $exists->execute([$year, $term]);
-if ($exists->fetchColumn()) {
+$old=$exists->fetch();
+if ($old) {
+    if ($old['deleted_at'] !== null) {
+        $pdo->prepare('UPDATE terms SET deleted_at=NULL,updated_at=NOW() WHERE id=?')->execute([(int)$old['id']]);
+        json_out(['ok'=>true,'id'=>(int)$old['id'],'restored'=>true],201);
+    }
     fail("มีปีการศึกษา $year อยู่แล้ว", 409);
 }
 $insert->execute([$year, $term]);
