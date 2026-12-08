@@ -98,6 +98,12 @@ export interface TopicDetail {
 
 export type Row = Record<string, string | number | null>;
 
+export interface RecordTable {
+  caption: string;
+  columns: string[];
+  rows: (string | number)[][];
+}
+
 /** รูปแนบในหัวข้อ (file = ชื่อไฟล์ในโฟลเดอร์ uploads) */
 export interface ImageItem {
   file: string;
@@ -109,7 +115,7 @@ export interface RecordResponse {
   academicYear: number;
   term: 0;
   locked: boolean;
-  data: { rows?: Row[]; text?: string; images?: ImageItem[]; copiedFrom?: string } | null;
+  data: { rows?: Row[]; text?: string; tables?: RecordTable[]; images?: ImageItem[]; copiedFrom?: string } | null;
   updatedAt: string | null;
   updatedByName: string | null;
   previous: { academicYear: number; term: 0 } | null; // ปีล่าสุดก่อนหน้านี้ที่มีข้อมูล

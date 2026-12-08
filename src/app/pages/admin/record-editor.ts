@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AdminApi } from '../../core/admin-api.service';
 import { AdminState } from '../../core/admin-state.service';
-import { Column, ImageItem, RecordResponse, Row, periodLabel } from '../../core/admin.model';
+import { Column, ImageItem, RecordResponse, RecordTable, Row, periodLabel } from '../../core/admin.model';
 import { firstValueFrom } from 'rxjs';
 import { apiError } from '../../core/api-error';
 import { formatNumber, hasTotal, rowSum, tableWarnings, totalRow } from '../../core/table-calc';
@@ -66,6 +66,12 @@ import { formatNumber, hasTotal, rowSum, tableWarnings, totalRow } from '../../c
         <textarea class="textarea big" name="text" [(ngModel)]="text" [disabled]="!t.canEdit"
           (ngModelChange)="dirty.set(true)" placeholder="พิมพ์ข้อความ ขึ้นบรรทัดใหม่ = ย่อหน้าใหม่"></textarea>
       } @else {
+        @if (t.canEdit || text) {
+          <label class="field">ความเรียงประกอบ
+            <textarea class="textarea" rows="6" name="text" [(ngModel)]="text" [disabled]="!t.canEdit"
+              (ngModelChange)="dirty.set(true)" placeholder="พิมพ์คำอธิบายประกอบตาราง (ถ้ามี)"></textarea>
+          </label>
+        }
         <div class="entry-toolbar">
           <div class="toolbar-copy">
             <strong>ข้อมูลตาราง <span class="row-count">{{ rows().length }} แถว</span></strong>
@@ -185,6 +191,49 @@ import { formatNumber, hasTotal, rowSum, tableWarnings, totalRow } from '../../c
       }
 
       <!-- ===== รูปแนบ ===== -->
+      @if (t.canEdit || tableDrafts().length) {
+        <div class="images">
+          <div class="images-head">
+            <strong>ตารางประกอบ</strong>
+            @if (t.canEdit) {
+              <button type="button" class="btn ghost sm" [disabled]="tableDrafts().length >= 12"
+                (click)="addTable()">+ เพิ่มตาราง</button>
+            }
+          </div>
+          @if (t.canEdit) {
+            @if (tableDrafts().length) {
+              <p class="muted">คัดลอกตารางจาก Excel หรือ Google Sheets มาวาง โดยให้แถวแรกเป็นชื่อคอลัมน์</p>
+              <p class="muted">วางตารางในความเรียงได้โดยพิมพ์ <code>[[ตาราง 1]]</code> แยกบรรทัดตรงตำแหน่งที่ต้องการ ใช้เลขตามลำดับตารางด้านล่าง</p>
+            }
+            @for (draft of tableDrafts(); track draft; let i = $index) {
+              <fieldset class="extra-table">
+                <legend>ตารางที่ {{ i + 1 }}</legend>
+                <label class="field">ชื่อตาราง
+                  <input class="input" [ngModel]="draft.caption" maxlength="200" (ngModelChange)="draft.caption = $event; dirty.set(true)" />
+                </label>
+                <label class="field">ข้อมูลตาราง
+                  <textarea class="textarea" rows="5" [ngModel]="draft.tsv"
+                    (ngModelChange)="draft.tsv = $event; dirty.set(true)" placeholder="วางหัวคอลัมน์และข้อมูลที่นี่"></textarea>
+                </label>
+                <button type="button" class="btn ghost sm" (click)="removeTable(i)">เอาตารางออก</button>
+              </fieldset>
+            }
+          } @else {
+            @for (table of res()!.data?.tables ?? []; track $index) {
+              <div class="extra-table">
+                <table class="extra-grid">
+                  @if (table.caption) { <caption>{{ table.caption }}</caption> }
+                  <thead><tr>@for (header of table.columns; track $index) { <th scope="col">{{ header }}</th> }</tr></thead>
+                  <tbody>@for (row of table.rows; track $index) {
+                    <tr>@for (cell of row; track $index) { <td>{{ cell }}</td> }</tr>
+                  }</tbody>
+                </table>
+              </div>
+            }
+          }
+        </div>
+      }
+
       <div class="images">
         <div class="images-head">
           <strong>รูปภาพประกอบ</strong>
@@ -317,6 +366,10 @@ import { formatNumber, hasTotal, rowSum, tableWarnings, totalRow } from '../../c
     .cap { font-size: 14px; padding: 6px 10px; }
     .img-tools { display: flex; justify-content: center; gap: 4px; }
     .images p { margin: 0; }
+    .extra-table { min-width: 0; margin-top: 12px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); overflow-x: auto; }
+    .extra-grid { width: 100%; border-collapse: collapse; }
+    .extra-grid caption { text-align: left; font-weight: 600; }
+    .extra-grid th, .extra-grid td { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: left; }
 
     @media (max-width: 720px) {
       .head { align-items: stretch; }
@@ -390,6 +443,7 @@ export class RecordEditor {
   rows = signal<Row[]>([]);
   previousRows = signal<Row[]>([]);
   images = signal<ImageItem[]>([]);
+  tableDrafts = signal<{ caption: string; tsv: string }[]>([]);
   uploading = signal(0);
   text = '';
   loadError = signal('');
@@ -444,6 +498,7 @@ export class RecordEditor {
     this.api.record(id, year).subscribe({
       next: (r) => {
         this.text = r.data?.text ?? '';
+        this.loadTables(r.data?.tables ?? []);
         this.images.set((r.data?.images ?? []).map((x) => ({ ...x })));
         const rows = (r.data?.rows ?? []).map((row) => this.blankRow(r.topic.columns, row));
         // ตารางว่าง: เตรียมแถวว่างให้ 3 แถว
@@ -525,13 +580,22 @@ export class RecordEditor {
       queueMicrotask(() => document.querySelector('.data-warnings')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
       return;
     }
+    let tables: RecordTable[];
+    try {
+      tables = clear ? [] : this.parseTables();
+    } catch (e) {
+      this.show((e as Error).message, true);
+      return;
+    }
     this.busy.set(true);
     this.message.set('');
     const images = clear ? [] : this.images().map((x) => ({ file: x.file, caption: x.caption.trim() }));
-    const body =
-      r.topic.kind === 'text'
-        ? { text: clear ? '' : this.text, images }
-        : { rows: clear ? [] : this.rows(), images };
+    const body = {
+      text: clear ? '' : this.text,
+      rows: clear || r.topic.kind === 'text' ? [] : this.rows(),
+      tables,
+      images,
+    };
     this.api
       .saveRecord({ topicId: r.topic.id, academicYear: r.academicYear, ...body })
       .subscribe({
@@ -547,6 +611,50 @@ export class RecordEditor {
           this.show(apiError(e), true);
         },
       });
+  }
+
+  addTable() {
+    this.tableDrafts.update((tables) => [...tables, { caption: '', tsv: '' }]);
+    this.dirty.set(true);
+  }
+
+  removeTable(index: number) {
+    this.tableDrafts.update((tables) => tables.filter((_, i) => i !== index));
+    const removedNumber = index + 1;
+    this.text = this.text.replace(/^[ \t]*\[\[ตาราง ([1-9][0-9]*)\]\][ \t]*$/gm, (marker, value: string) => {
+      const number = Number(value);
+      if (number === removedNumber) return '';
+      return number > removedNumber ? `[[ตาราง ${number - 1}]]` : marker;
+    });
+    this.dirty.set(true);
+  }
+
+  private loadTables(tables: RecordTable[]) {
+    this.tableDrafts.set(tables.map(({ caption, columns, rows }) => ({
+      caption, tsv: [columns, ...rows].map((row) => row.join('\t')).join('\n'),
+    })));
+  }
+
+  private parseTables(): RecordTable[] {
+    return this.tableDrafts().map(({ caption, tsv }, i) => {
+      const lines = tsv.split(/\r\n|\n|\r/).filter((line) => line.trim());
+      const columns = (lines.shift() ?? '').split('\t').map((value) => value.trim());
+      if (!lines.length || columns.some((label) => !label)) {
+        throw new Error(`ตารางที่ ${i + 1} ต้องมีชื่อทุกคอลัมน์และข้อมูลอย่างน้อย 1 แถว`);
+      }
+      const rows = lines.map((line) => {
+        const cells = line.split('\t').map((value) => value.trim());
+        if (cells.length > columns.length) {
+          throw new Error(`ตารางที่ ${i + 1} มีแถวที่จำนวนช่องเกินจำนวนคอลัมน์`);
+        }
+        return columns.map((_, col) => {
+          const value = cells[col] ?? '';
+          const number = Number(value);
+          return Number.isFinite(number) && String(number) === value ? number : value;
+        });
+      });
+      return { caption, columns, rows };
+    });
   }
 
   dataChanged() {
@@ -573,6 +681,7 @@ export class RecordEditor {
       this.dirty() ||
       this.text.trim() !== '' ||
       this.images().length > 0 ||
+      this.tableDrafts().length > 0 ||
       this.rows().some((row) => Object.values(row).some((v) => v !== '' && v !== null));
     if (hasContent && !confirm(`แทนที่ข้อมูลในหน้านี้ด้วยข้อมูลของ${this.prevLabel()}?`)) {
       return;
@@ -583,6 +692,7 @@ export class RecordEditor {
       const old = await firstValueFrom(this.api.record(r.topic.id, p.academicYear));
       const cols = r.topic.columns;
       this.text = old.data?.text ?? '';
+      this.loadTables(old.data?.tables ?? []);
       this.rows.set((old.data?.rows ?? []).map((row) => this.blankRow(cols, row)));
       if (!this.rows().length && r.topic.kind === 'table') this.addRows(3);
       this.images.set((old.data?.images ?? []).map((x) => ({ ...x })));

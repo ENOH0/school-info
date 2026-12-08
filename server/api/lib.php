@@ -141,6 +141,56 @@ function clean_images($raw)
     return $out;
 }
 
+/** ตรวจตารางประกอบที่มีชื่อคอลัมน์ของตัวเอง */
+function clean_record_tables($raw)
+{
+    if (!is_array($raw) || count($raw) > 12) {
+        fail('ใส่ตารางประกอบได้ไม่เกิน 12 ตาราง');
+    }
+    $tables = [];
+    foreach ($raw as $table) {
+        $title = $table['caption'] ?? '';
+        $columns = $table['columns'] ?? null;
+        $rows = $table['rows'] ?? null;
+        if (!is_string($title) || text_len($title) > 200 || !is_array($columns) || count($columns) < 1
+            || count($columns) > 20 || !is_array($rows) || count($rows) > 300) {
+            fail('ตารางประกอบแต่ละตารางต้องมี 1–20 คอลัมน์ และไม่เกิน 300 แถว');
+        }
+        $headers = [];
+        foreach ($columns as $label) {
+            if (!is_string($label) || trim($label) === '' || text_len($label) > 200 || preg_match('/[\r\n\t]/', $label)) {
+                fail('กรุณากรอกชื่อทุกคอลัมน์ในตารางประกอบให้เป็นข้อความบรรทัดเดียว');
+            }
+            $headers[] = trim($label);
+        }
+        $body = [];
+        foreach ($rows as $row) {
+            if (!is_array($row) || count($row) !== count($headers)) {
+                fail('จำนวนช่องในแต่ละแถวของตารางประกอบต้องเท่ากับจำนวนคอลัมน์');
+            }
+            $cells = [];
+            foreach ($row as $cell) {
+                if (is_int($cell) || is_float($cell)) {
+                    $cells[] = $cell;
+                    continue;
+                }
+                if (!is_string($cell) || text_len($cell) > 1000 || preg_match('/[\r\n\t]/', $cell)) {
+                    fail('แต่ละช่องในตารางประกอบต้องเป็นข้อความบรรทัดเดียว ไม่เกิน 1,000 ตัวอักษร');
+                }
+                $cells[] = trim($cell);
+            }
+            if (array_filter($cells, static function ($cell) { return $cell !== ''; })) {
+                $body[] = $cells;
+            }
+        }
+        if (!$body) {
+            fail('กรุณากรอกข้อมูลอย่างน้อย 1 แถวในแต่ละตารางประกอบ');
+        }
+        $tables[] = ['caption' => trim($title), 'columns' => $headers, 'rows' => $body];
+    }
+    return $tables;
+}
+
 // ===== ล็อกหลังเผยแพร่ =====
 
 /** ข้อมูลของปีนี้ถูกล็อกหรือยัง */
@@ -273,8 +323,9 @@ function audit_record_value($topic, $data)
     foreach (isset($data['images']) && is_array($data['images']) ? $data['images'] : [] as $image) {
         $images[] = isset($image['caption']) && trim((string)$image['caption']) !== '' ? trim((string)$image['caption']) : 'รูปไม่มีคำบรรยาย';
     }
+    $tables = $data['tables'] ?? [];
     if ($topic['kind'] === 'text') {
-        return ['_type'=>'text','text'=>(string)($data['text'] ?? ''),'images'=>$images];
+        return ['_type'=>'text','text'=>(string)($data['text'] ?? ''),'images'=>$images,'tables'=>$tables];
     }
     $labels=[];
     foreach(topic_columns($topic) as $column){if(($column['type']??'')!=='sum')$labels[(string)$column['key']]=(string)$column['label'];}
@@ -282,7 +333,8 @@ function audit_record_value($topic, $data)
     foreach(isset($data['rows'])&&is_array($data['rows'])?$data['rows']:[] as $row){
         $out=[];foreach($labels as $key=>$label){$out[$label]=is_array($row)&&array_key_exists($key,$row)?$row[$key]:null;}$rows[]=$out;
     }
-    return ['_type'=>'table','rows'=>$rows,'images'=>$images,'copiedFrom'=>$data['copiedFrom']??null];
+    return ['_type'=>'table','rows'=>$rows,'images'=>$images,'copiedFrom'=>$data['copiedFrom']??null,
+        'text'=>$data['text']??'', 'tables'=>$tables];
 }
 
 function audit_topic_value($topic)

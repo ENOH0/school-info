@@ -15,9 +15,6 @@
     </a>
     <nav class="nav">
       <a routerLink="/">เล่มสารสนเทศ</a>
-      @if (auth.user()) {
-        <a routerLink="/admin/raw-documents">ข้อมูลดิบของฝ่าย</a>
-      }
       <a routerLink="/admin" class="manage">จัดการข้อมูล</a>
     </nav>
   </div>

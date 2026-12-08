@@ -42,7 +42,7 @@ foreach ($stmt->fetchAll() as $row) {
             $depts[$id]['lastUpdatedBy'] = $row['updated_by_name'];
         }
         $data = json_decode((string)$row['data_json'], true);
-        if ($row['kind'] === 'table' && is_array($data)) {
+        if (is_array($data) && ($row['kind'] === 'table' || !empty($data['tables']))) {
             $columns = json_decode((string)$row['columns_json'], true);
             $rows = isset($data['rows']) && is_array($data['rows']) ? $data['rows'] : [];
             $required = [];
@@ -55,10 +55,19 @@ foreach ($stmt->fetchAll() as $row) {
                     if (!is_array($item) || !array_key_exists($key, $item) || $item[$key] === null || $item[$key] === '') $blankCells++;
                 }
             }
-            if (count($rows) === 0 || $blankCells > 0) {
+            foreach ($data['tables'] ?? [] as $table) {
+                foreach ($table['rows'] as $cells) {
+                    foreach ($cells as $cell) {
+                        if ($cell === '' || $cell === null) $blankCells++;
+                    }
+                }
+            }
+            $emptyTable = $row['kind'] === 'table' && !$rows && empty($data['tables'])
+                && trim($data['text'] ?? '') === '' && empty($data['images']);
+            if ($emptyTable || $blankCells > 0) {
                 $depts[$id]['incomplete'][] = [
                     'id'=>(int)$row['topic_id'],'title'=>$row['title'],'chapter'=>chapter_label($row['chapter']),
-                    'reason'=>count($rows)===0?'ยังไม่มีแถวข้อมูล':'มีช่องว่าง '.$blankCells.' ช่อง',
+                    'reason'=>$emptyTable?'ยังไม่มีแถวข้อมูล':'มีช่องว่าง '.$blankCells.' ช่อง',
                 ];
             }
         }

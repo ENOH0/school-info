@@ -44,14 +44,21 @@ foreach ($stmt->fetchAll() as $row) {
     $data = json_decode($row['data_json'], true);
     $blocks = [];
 
-    if ($row['kind'] === 'text') {
-        // ขึ้นบรรทัดใหม่ = ย่อหน้าใหม่
-        foreach (preg_split('/\n+/', isset($data['text']) ? $data['text'] : '') as $p) {
-            if (trim($p) !== '') {
-                $blocks[] = ['type' => 'p', 'text' => trim($p)];
+    $extraTables = array_values($data['tables'] ?? []);
+    // วางตารางตามบรรทัด [[ตาราง N]] ตารางที่ไม่ได้ระบุตำแหน่งจะแสดงท้ายข้อความ
+    foreach (preg_split('/\n+/', $data['text'] ?? '') as $p) {
+        $paragraph = trim($p);
+        if (preg_match('/^\[\[ตาราง ([1-9][0-9]*)\]\]$/u', $paragraph, $match)) {
+            $index = (int) $match[1] - 1;
+            if (isset($extraTables[$index])) {
+                $blocks[] = ['type' => 'table'] + $extraTables[$index];
+                unset($extraTables[$index]);
             }
+        } elseif ($paragraph !== '') {
+            $blocks[] = ['type' => 'p', 'text' => $paragraph];
         }
-    } else {
+    }
+    if ($row['kind'] === 'table' && !empty($data['rows'])) {
         $cols = topic_columns($row);
         list($filled, $foot) = compute_table($cols, isset($data['rows']) ? $data['rows'] : []);
         $toCells = function ($r) use ($cols) {
@@ -88,13 +95,13 @@ foreach ($stmt->fetchAll() as $row) {
         }
     }
 
+    foreach ($extraTables as $table) {
+        $blocks[] = ['type' => 'table'] + $table;
+    }
+
     // รูปแนบ ต่อท้ายเนื้อหาของหัวข้อ
     foreach (isset($data['images']) ? $data['images'] : [] as $img) {
         $blocks[] = ['type' => 'img', 'src' => 'uploads/' . $img['file'], 'caption' => $img['caption']];
-    }
-    // หัวข้อที่มีแต่รูป ไม่ต้องแสดงตารางว่าง
-    if ($row['kind'] === 'table' && empty($data['rows'])) {
-        $blocks = array_values(array_filter($blocks, function ($b) { return $b['type'] !== 'table'; }));
     }
 
     $sections[] = [

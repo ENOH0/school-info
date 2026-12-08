@@ -9,7 +9,7 @@ export function tableSheet(section: Section, table: TableBlock, book?: Book): Sh
   const rows: SheetData['rows'] = [];
   const styles: SheetData['styles'] = {};
   styles[0] = 'title';
-  rows.push([section.title]);
+  rows.push([table.caption || section.title]);
   rows.push([[section.group, book ? book.title : ''].filter(Boolean).join(' · ')]);
   rows.push([]);
   styles[rows.length] = 'head';
@@ -19,7 +19,7 @@ export function tableSheet(section: Section, table: TableBlock, book?: Book): Sh
     styles[rows.length] = 'total';
     rows.push(table.foot.map((v) => (v === '' ? null : v)));
   }
-  return { name: section.title, rows, styles };
+  return { name: table.caption || section.title, rows, styles };
 }
 
 export function bookSheets(book: Book): SheetData[] {
@@ -33,12 +33,10 @@ export function bookSheets(book: Book): SheetData[] {
   const textStyles: SheetData['styles'] = {};
 
   for (const s of book.sections) {
-    const table = s.blocks.find((b): b is TableBlock => b.type === 'table');
-    if (table) {
+    for (const table of s.blocks.filter((b): b is TableBlock => b.type === 'table')) {
       const sheet = tableSheet(s, table, book);
       tables.push(sheet);
-      toc.rows.push([s.group ?? '', s.title, `แท็บที่ ${tables.length + 1}`]);
-      continue;
+      toc.rows.push([s.group ?? '', table.caption ? `${s.title} — ${table.caption}` : s.title, `แท็บที่ ${tables.length + 1}`]);
     }
     const paras = s.blocks.filter((b) => b.type === 'p').map((b) => (b.type === 'p' ? b.text : ''));
     if (paras.length) {
@@ -65,5 +63,5 @@ export function downloadBook(book: Book) {
 }
 
 export function downloadTable(book: Book, section: Section, table: TableBlock) {
-  downloadXlsx(fileName(`${section.title} (${book.title})`), [tableSheet(section, table, book)]);
+  downloadXlsx(fileName(`${table.caption || section.title} (${book.title})`), [tableSheet(section, table, book)]);
 }

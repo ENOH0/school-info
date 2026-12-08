@@ -77,6 +77,7 @@ export class AdminApi {
     academicYear: number;
     rows?: Row[];
     text?: string;
+    tables?: NonNullable<RecordResponse['data']>['tables'];
     images?: ImageItem[];
   }) {
     return this.http.post<{ ok: true; deleted: boolean; updatedAt?: string }>('api/record-save.php', body);

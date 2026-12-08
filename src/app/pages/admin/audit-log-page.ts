@@ -60,11 +60,13 @@ export class AuditLogPage {
     if(typeof value!=='object')return String(value);
     const v=value as Record<string,unknown>;
     const images=Array.isArray(v['images'])&&v['images'].length?`\nรูปประกอบ: ${v['images'].length} รูป${v['images'].map((x)=>`\n  • ${typeof x==='string'?x:'รูปประกอบ'}`).join('')}`:'';
-    if(v['_type']==='text'||Object.prototype.hasOwnProperty.call(v,'text'))return `ข้อความ:\n${String(v['text']??'—')}${images}`;
+    const tables=Array.isArray(v['tables']) ? v['tables'] as {caption: string; columns: string[]; rows: unknown[][]}[] : [];
+    const extra=tables.map((table,i)=>`\n\nตารางที่ ${i+1} ${table.caption}\n${table.columns.join(' / ')}\n${table.rows.map(cells=>cells.map(cell=>this.valueText(cell)).join(' / ')).join('\n')}`).join('');
+    if(v['_type']==='text'||(v['_type']!=='table'&&Object.prototype.hasOwnProperty.call(v,'text')))return `ข้อความ:\n${String(v['text']??'—')}${extra}${images}`;
     if(v['_type']==='table'||Array.isArray(v['rows'])){
       const rows=Array.isArray(v['rows'])?v['rows'] as Record<string,unknown>[]:[];
       const body=rows.length?rows.map((item,i)=>`แถวที่ ${i+1}\n${Object.entries(item).map(([key,val])=>`  ${row.columnLabels[key]||this.columnName(key)}: ${this.valueText(val)}`).join('\n')}`).join('\n\n'):'ยังไม่มีแถวข้อมูล';
-      return `${body}${v['copiedFrom']?`\n\nคัดลอกจาก: ${v['copiedFrom']}`:''}${images}`;
+      return `${v['text']?`ข้อความ:\n${String(v['text'])}\n\n`:''}${body}${extra}${v['copiedFrom']?`\n\nคัดลอกจาก: ${v['copiedFrom']}`:''}${images}`;
     }
     if(v['_type']==='topic'){
       const cols=Array.isArray(v['columns'])?v['columns'] as Record<string,unknown>[]:[];

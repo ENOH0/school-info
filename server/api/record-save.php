@@ -26,15 +26,13 @@ if (!(int) $chk->fetchColumn()) {
 }
 
 // ===== ตรวจและจัดรูปข้อมูล =====
-$empty = false;
-if ($topic['kind'] === 'text') {
-    $text = isset($in['text']) ? trim(str_replace("\r\n", "\n", (string) $in['text'])) : '';
-    if (text_len($text) > 50000) {
-        fail('ข้อความยาวเกิน 50,000 ตัวอักษร');
-    }
-    $data = ['text' => $text];
-    $empty = $text === '';
-} else {
+$text = trim(str_replace(["\r\n", "\r"], "\n", (string) ($in['text'] ?? '')));
+if (text_len($text) > 50000) {
+    fail('ข้อความยาวเกิน 50,000 ตัวอักษร');
+}
+$data = $topic['kind'] === 'text' || $text !== '' ? ['text' => $text] : [];
+$empty = $text === '';
+if ($topic['kind'] === 'table') {
     $columns = topic_columns($topic);
     $rawRows = isset($in['rows']) && is_array($in['rows']) ? $in['rows'] : [];
     if (count($rawRows) > 500) {
@@ -75,8 +73,14 @@ if ($topic['kind'] === 'text') {
             $rows[] = $row; // ข้ามแถวที่ว่างทั้งแถว
         }
     }
-    $data = ['rows' => $rows];
-    $empty = count($rows) === 0;
+    $data['rows'] = $rows;
+    $empty = $empty && count($rows) === 0;
+}
+
+$tables = clean_record_tables($in['tables'] ?? []);
+if ($tables) {
+    $data['tables'] = $tables;
+    $empty = false;
 }
 
 // ===== รูปแนบ =====
@@ -107,6 +111,9 @@ if ($empty) {
 }
 
 $json = json_encode($data, JSON_UNESCAPED_UNICODE);
+if ($json === false || strlen($json) > 1048576) {
+    fail('ข้อมูลหัวข้อใหญ่เกิน 1 MB หรือมีข้อความที่บันทึกไม่ได้');
+}
 db()->beginTransaction();
 try {
 if ($recordId) {
