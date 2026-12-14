@@ -40,9 +40,29 @@ function Invoke-SyncWinScp([string[]]$Commands, [string]$LogName) {
     $LogPath = Join-Path $LogDir "winscp-$LogName-$Timestamp.log"
     try {
         Set-Content -LiteralPath $ScriptPath -Value $Commands -Encoding UTF8
-        & $WinScp "/script=$ScriptPath" "/log=$LogPath" '/loglevel=0' '/nointeractiveinput'
-        if ($LASTEXITCODE -ne 0) {
-            throw "WinSCP failed with exit code $LASTEXITCODE. See log: $LogPath"
+        $maxAttempts = 3
+        for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
+            $attemptLog = $LogPath
+            if ($attempt -gt 1) {
+                $attemptLog = Join-Path $LogDir "winscp-$LogName-$Timestamp-retry$($attempt - 1).log"
+            }
+            & $WinScp "/script=$ScriptPath" "/log=$attemptLog" '/loglevel=0' '/nointeractiveinput'
+            $exitCode = $LASTEXITCODE
+            if ($exitCode -eq 0) { return }
+
+            $log = ''
+            if (Test-Path -LiteralPath $attemptLog) {
+                $log = [IO.File]::ReadAllText($attemptLog)
+            }
+            # Retry only if SSH closed before the script began transferring files.
+            $disconnectedBeforeSession = $log -match 'Script: Server unexpectedly closed network connection' -and
+                $log -notmatch 'Script: Session started\.'
+            if (-not $disconnectedBeforeSession -or $attempt -eq $maxAttempts) {
+                throw "WinSCP failed with exit code $exitCode. See log: $attemptLog"
+            }
+
+            Write-Warning "SSH connection closed before transfer. Retrying ($attempt of $($maxAttempts - 1))."
+            Start-Sleep -Seconds (3 * $attempt)
         }
     }
     finally {
