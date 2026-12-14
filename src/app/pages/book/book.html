@@ -70,7 +70,7 @@
           (keydown.enter)="next()"
           (keydown.shift.enter)="prev()"
           (keydown.escape)="clear()"
-          placeholder="ค้นหาในเล่มนี้ (Ctrl+F)"
+          placeholder="ค้นหาในเล่มนี้"
           aria-label="ค้นหาในเล่ม"
         />
         @if (query()) {
@@ -78,11 +78,13 @@
         }
       </label>
       @if (hasQuery()) {
-        <span class="count" [class.none]="total() === 0" aria-live="polite">
-          {{ total() === 0 ? 'ไม่พบ' : current() + 1 + ' / ' + total() }}
-        </span>
-        <button class="icon-btn nav" (click)="prev()" [disabled]="total() === 0" aria-label="ก่อนหน้า">▲</button>
-        <button class="icon-btn nav" (click)="next()" [disabled]="total() === 0" aria-label="ถัดไป">▼</button>
+        <div class="search-results">
+          <span class="count" [class.none]="total() === 0" aria-live="polite">
+            {{ total() === 0 ? 'ไม่พบ' : current() + 1 + ' / ' + total() }}
+          </span>
+          <button class="icon-btn nav" (click)="prev()" [disabled]="total() === 0" aria-label="ก่อนหน้า">▲</button>
+          <button class="icon-btn nav" (click)="next()" [disabled]="total() === 0" aria-label="ถัดไป">▼</button>
+        </div>
       }
     </div>
   </div>

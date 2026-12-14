@@ -80,8 +80,15 @@ h1 {
   padding-bottom: 10px;
 }
 
+.search-results {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .search-field {
   flex: 1;
+  min-width: 0;
   max-width: 520px;
   display: flex;
   align-items: center;
@@ -577,6 +584,29 @@ caption {
 
 // ===== จอเล็ก: สารบัญแบบพับ-ขยาย อ่านง่ายในแนวตั้ง =====
 @media (max-width: 900px) {
+  .search-inner {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .search-field {
+    flex: none;
+    max-width: none;
+  }
+
+  .search-results {
+    justify-content: flex-end;
+
+    .nav {
+      width: 36px;
+      height: 36px;
+    }
+  }
+
+  .searchbar:has(.search-results) ~ .layout .toc {
+    top: calc(var(--header-h) + 108px);
+  }
+
   .layout {
     grid-template-columns: 1fr;
     gap: 16px;
