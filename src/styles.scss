@@ -413,7 +413,68 @@ app-admin-layout .page .table-wrap {
   }
 }
 
+@page school-book {
+  size: A4;
+  margin: 24mm 25mm 25mm;
+
+  @top-left-corner {
+    content: '';
+    background: linear-gradient(to bottom, #1810d1 1.7mm, #fff 1.7mm 2.3mm, #6396f6 2.3mm)
+      left 5mm / 100% 16mm no-repeat;
+  }
+
+  @top-center {
+    content: 'เอกสารสารสนเทศโรงเรียนสันทรายวิทยาคม';
+    background: linear-gradient(to bottom, #1810d1 1.7mm, #fff 1.7mm 2.3mm, #6396f6 2.3mm)
+      left 5mm / 100% 16mm no-repeat;
+    padding: 10mm 2mm 0 0;
+    text-align: right;
+    vertical-align: top;
+    font: 11pt 'TH Sarabun PSK', sans-serif;
+    color: #fff;
+  }
+
+  @top-right-corner {
+    content: counter(page);
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 25 16' preserveAspectRatio='none'%3E%3Cpath fill='%231810d1' d='M0 0h9l12 6L9 16H0z'/%3E%3Cpath fill='%23fff' d='M0 1.7h9l10.3 5.1L9 16H0z'/%3E%3Cpath fill='%236396f6' d='M0 2.3h9l9.5 4.9L9 16H0z'/%3E%3C/svg%3E")
+      left 5mm / 100% 16mm no-repeat;
+    padding: 10mm 0 0 4mm;
+    text-align: left;
+    vertical-align: top;
+    font: 11pt 'TH Sarabun PSK', sans-serif;
+    color: #fff;
+  }
+
+  @bottom-left-corner {
+    content: '';
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 25 18' preserveAspectRatio='none'%3E%3Cpath fill='%23777bff' d='M4 0h21v18H4z'/%3E%3Cpath fill='%23fff' d='M6 2h19v14H6z'/%3E%3Cpath fill='%231409e8' d='M6.4 2.4H25v13.2H6.4z'/%3E%3Cpath stroke='%23fff' stroke-width='.35' d='M4 0l2.4 2.4M4 18l2.4-2.4'/%3E%3C/svg%3E")
+      left 3mm / 100% 18mm no-repeat;
+  }
+
+  @bottom-center {
+    content: 'โรงเรียนสันทรายวิทยาคม สำนักงานเขตพื้นที่การศึกษามัธยมศึกษาเชียงใหม่';
+    background:
+      url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACYAAAAmCAYAAACoPemuAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAs6SURBVFhHvZZ5WFPXFsVP7r0hhAQQKZbJIMoMAqKgUQMKRXEGh1ar1mqtT2211johkxhmqAg4V0WxDoCzkAAOiAlTZBBFBZTyqqKg4ICKCjXrfaEPPl9s7Wux/f1zz0nWXvucfYZ7CXkPlOZo2NZdX7qw5LyL6OfqtQHSg6SPuuYf5duphHu/PiW39WnZC6AdTfcOQcWzJ0WPbt2I26au/0fIPcn/oLps6gagsWMwKp4/Ke9qt7UW41rx5DWyDKKnHvu3UlcVlAi8QHNjNl69bMQv7S24U7sFSmU7Wp/V4EnzBaiqWFv5rb967N9G8WlXq+ctZQ87q1P/0xZckg1DZfE0XJIJ8eDu4a7KNTVkVqZtInx1j7+FErmnqPXZlV/a2+7j1csGXCkahccdFQIab+/D9dLpaHt5H+1tjWhuzGk+8QP5UN3jvXIr1ZQbspPnUH7KyeTB3f1Nz1sUeNyUh0vyoVAqX3cM7GXrz6iQD0PLw2K0PlWgvjaxPC2K6MYk6zqr+703BodpJvYLIpOUVVMcgaau5bp55RtUFo1H4+39KL8wGPV1m7r+a3moaKsrJz0GrKcThoRp+Kl7dhvAgzEOYF4NCOUsVPXv16dVdCR+VIaWR6VouJWCyuKpHfvrcZMcr17c7RjYT9cC4lR680BaLghkjqv7dhuAsCyDmQpRDLtK1W+o8f/0YcPB261PS7qq8+zJpY6n8nU7Wppz0HB7d7GyZrjBt5t0LAbGMnBcpxGi7vte8IjQnGEaR8Enjq2aOV2zj5g+b1Eou0bWruhqPmw4eU8Vs2gzsR0YxfzbJJR+deyYWQ91z24zO0l7/KR4zQ3WYRrwSmDgFcNcXbaZOyE729ThljI5/OHrAkXtjbXbmpWyMzeV4rknTvS2n5/EW+4RxbSKNjCwDNR4+uVW3jdzE3s4qXv/ZRIkFhyzQPrOxzv1sGqPJUZHMfDdRMNnA1OHcaTvMz5JvWVNVsY6Et4DYxL+iiabj+xmXMckMfDbQGF8rA6C91lj2FZNWASx39+rCrkezIrtmiUTN2q8dlvPemYVRL3uF0xhQDT9cuNB7fGvDegCmLPwyI5+AHMKSgP2ts8OaAXaRlKwCqFgHcRqE4ZRz+ds5yiDdnIj1P27BVqsPlCWWnl9lsRNcVxPv9BbQ8EwlAWXCDoPCKGaRRopEFB45KO5oi/66vYX08/01rJgGEhBGMncCditG4ZGO2fATFPdu1sk7OPbBf/IrRoWwa73jmauDQynMDCMQt9gGkTZU6fNjrMEFhSUtnr2/B1cP6soCm5iCq5hFEZGs4vHxGm0hidrnViwnbDVvbvFv7bq9hkaw66bvVFPMCaaE28fzepI7BBJQ38Hx1NppOWiNGUaYGfAt45gR/ePoeEqpmAXRSF0N1/kuI6zxCNCIy8kjWioe3cLicSCs2W/QG/uBt5HxiHUSycxhSFhNCYkMJi9gfeRUrmEszFRb5dK6xvDiRubxMBVTMNaTMF8HV1VlWv0QUiygaG673thQRJ3kIWYfiWMoiAKp+ETQ2NGPPvxpxv5icIIzRzfJF7JADEnfX4SL8Uvnnk9KorG8HAaLrEUHMT0JcDu/VZLxcItvF69g+kGx0gWHNZR8Iig4R5BY3Ic09YrmIb1Oubp1A2a5SaBqjYNvzjmtUrjJqbhHErDKoaCZTBzWN2324yM1NhmHPFrpYaGMR3JXMQsDBSzYBxIwS2CgWsYc3NwNI2ea1jwiGDBOoSCMIyBezgDFzEFQTiFzxK1xqh7/yXSQqZp5GaYGfZYQzeKoin0CVKdNhoWwRT6hrLgFkdDGE/DK5oTq6yx0BFFsi8MTqAxMIaCSRALLutp2IbQcAql4BxLwXCtxoEH1621CQFLPdc7yc0lDEBoVftChpZP2TmqViGh2uP2UeixgoKtmMKgKAru0TTGxNE35iRwxN9s1574pseinfxpcxI0Do2Lo5+o9qMwhu64zwQBFJIPUMrSLKr14mn6Uu4pnoNKr1QSjuoj4U2PDlQn7oLEwqCzv35Nv+hwf6thRVnU5bKzLORnUOcrc1gPtx1nYWIsO3vnfk3h3uO6A2pzDYY3lerOu36Ov0AVd0HCN7iYw59/K1fHR9WvzDUw3JWuPThhn9aoUVHMvdRTLFzJZt2WZ1CymiKCkjOsA8sWOYyLCuq7qjN38iYzw7S0XwtDKgt0ei5ZYHd4kJP7pZDVZiPGfjQgYpjbkJqrMlJVKWO9kGVqjZGd1hNUy6j7185TZzpNCqW8pUXZvIsFmZpZHX2J5qwCKb+mQMIrKJJwTTt1yDXrcTWPqq88R5UdP66vLZdwl1wvYKHsLFXgaD/s/tfzbWbM/sR+tpuL6EbAcquEmhrC6YwlSRHG+n37jKg3MfJss7Fwr9fV8b5cV0Kim6oJZBnsKJXmzBGO900FC2Vn6Bvyk5rCfAl/gTyTp5BncNLlGbrO+RncpfkSzt4CKX9+oVR3cp5UYCTP1JhSfo5quZzLen72qE4/lY/sFCO9XUFQmK0ZyOV6N7s4CWt76vnA2WGoHCBM16A68R3rHE+ILwjxg42VMFmpJOZX5UT25uzPH+f6lZ2lHlUXUijKYmrzJZz9ihzt2fJsA+fCE70+lEn17BVZvE8KpZyjRVnM49qLLJSepWpOH+G6dnoUZnMHV5wnRUol0TEzFZWo8nE44/HVF3ZzuwbTiWrzDXIakkfIRBDijY8nOUk93UOlUybMX62uTU017ak4zV6gyKZTCyT0BUU2fVmeQVXkS7XHFUio+iIpXV4gpWWKHHqPIps9PSTk7Yt1nPfireO816R6DncqIcQHLNZEeLkP2qGuIw21vA8Ne414pcUdDTuryb8ITL8HIZkwMYpvkRzs3bEEv0feKa5bURYFuUQzWPXM/YMv1Z1bHAcY6G9pZ7FOQmAa1t7byK+ZzYyFdT9R7Vun88EDom1uNrzJ3tob5oKtICQdhOwGRR2Fu9C/6DfX/r8Un9bWz89g5xRIeZHyTPbRrlP1G6iuhkHOAZd/9d8FQo6hv20E+vT2grODUJXn7Wtj8Rd2PtMm2JZMGT+7jpAj4HL3YNbMPNjaSOEhXHxIXf8mJSUD2flZ+jbqv6szynPpEUIOQijMwNChElDUQcydMbZq/CgHeWSgeX91/f8gO20kMOolfjRiRD5iY8thY3MMLLIfo0Z8dxQguur6/weA6Hl5fHeCkANwc8vE3r3XMWtWBWwtVlYAREtd/7us/Gr0RBOjHfjuu8sIE5fCyuooCDkEO6vQ6qAVEyap69/FqiW+H9tZr7+piheJpEhPvwF3dzlMjCJbkhOt/rDKbzFn+pSlPO4OzJtXitWri7BooQyjR+eDp7UFbi5B+fNnzflqz6Z+9uozBkiP7RuFrtMmzVttbx1UqsX9ARqcI1i6tABffnkB/fufgaHB9+3+S92934z7U8ybOXVxL/1EjPQsROqhWixfXgh7+xMgJA2EpMDUeCP6moXfsbcOKnewDSy0NA+pNO4V/oCvFY+eeumYObMUI0dmIyWlGomJV2FpeRa9eoa3hKzw6HhtdYuglcO9bCzFNQLBSfj7X0NkZAUWLZJBJJJg5cpy8PlHQMhhMMwx8Pkn0Lt3BoYMycKyZYUIDFBg3jw5fH0LoaOdCif7gIs/brN+9yb/MyiVRHuc99x1djYxDXa2x/D115XYtes2/P0rsHZtKVatuojdu6uxa1cV/NeU4vPPCxAWVg0zs2wIeqfD2HD93emT56x617XTLZR3iP6nk6d+4WS34qSby/f3BKab4eV5Ep4js+AuyoGrayYs+6XBQH8zzAVRzYOc12TNmvbJAtWpVPd6F/8B9TfLIKRq3s0AAAAASUVORK5CYII=') 25mm 8mm / 8mm 8mm no-repeat,
+      linear-gradient(to bottom, #777bff 2mm, #fff 2mm 2.4mm, #1409e8 2.4mm 15.6mm, #fff 15.6mm 16mm, #777bff 16mm)
+        left 3mm / 100% 18mm no-repeat;
+    padding: 9mm 0 0 15mm;
+    vertical-align: top;
+    font: 11pt 'TH Sarabun PSK', sans-serif;
+    color: #fff;
+  }
+
+  @bottom-right-corner {
+    content: '';
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 25 18' preserveAspectRatio='none'%3E%3Cpath fill='%23777bff' d='M0 0h21v18H0z'/%3E%3Cpath fill='%23fff' d='M0 2h19v14H0z'/%3E%3Cpath fill='%231409e8' d='M0 2.4h18.6v13.2H0z'/%3E%3Cpath stroke='%23fff' stroke-width='.35' d='M21 0l-2.4 2.4M21 18l-2.4-2.4'/%3E%3C/svg%3E")
+      left 3mm / 100% 18mm no-repeat;
+  }
+}
+
 @media print {
+  html:has(app-book) {
+    page: school-book;
+  }
+
   html,
   body {
     background: #fff !important;
@@ -445,7 +506,7 @@ app-admin-layout .page .table-wrap {
     align-items: center;
     justify-content: center;
     text-align: center;
-    min-height: 250mm;
+    min-height: 244mm;
     break-after: page;
     color: var(--blue-900);
 
@@ -537,22 +598,43 @@ app-admin-layout .page .table-wrap {
 
   .table-wrap {
     overflow: visible !important;
+    border: 0 !important;
     border-radius: 0 !important;
+    box-shadow: none !important;
   }
 
   .data-table {
     font-size: 10pt;
+    color: #111;
+
+    caption {
+      padding: 0 0 2mm;
+      background: transparent;
+      border: 0;
+      color: #111;
+      break-after: avoid;
+    }
 
     th,
     td {
-      padding: 1.5mm 2.5mm !important;
+      border: 0.25mm solid #222 !important;
+      padding: 1.2mm 1.8mm !important;
+      overflow-wrap: anywhere;
     }
+
+    th {
+      background: #dceaf6;
+      color: #111;
+    }
+
     thead {
       display: table-header-group; // หัวตารางซ้ำทุกหน้า
     }
+
     tr {
       break-inside: avoid;
     }
+
     tbody tr:hover {
       background: none;
     }
